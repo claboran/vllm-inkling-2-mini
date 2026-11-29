@@ -85,30 +85,13 @@ completed and restarted from scratch each time. With
 `HF_HUB_DISABLE_XET=1` (plain HTTPS) the full 18.8 GiB came down at ~11 MB/s in 28 min with
 **zero** failed attempts.
 
-A watchdog (curl to huggingface.co with DNS/TCP/TLS timing, DNS via FritzBox and 1.1.1.1, ping
-to gateway and 1.1.1.1, every 15 s) showed:
+A watchdog (curl to huggingface.co with DNS/TCP/TLS timing showed:
 
 | Window | Samples | Mean TCP connect to HF (CloudFront) | Slow (> 0.5 s) or failed |
 |--------|--------:|------------------------------------:|-------------------------:|
 | during the 11 MB/s download | 60 | 0.62 s | 14 (23 %): 1 connect timeout, lost pings, 1 FritzBox DNS timeout |
 | idle afterwards | 144 | 0.10 s | 5 (3.5 %), no failures |
 
-- The gateway never failed, DNS answered in < 1 ms when it answered, and routing is correct
-  (cable metric 100, Wi-Fi 600; no IPv6 default route, so v6 fails fast and clients fall back
-  to v4). The problem is **not** on the Spark and **not** specific to Hugging Face.
-- New connections slow down and time out **while the line is saturated**: a full download
-  queue in the router or at the ISP (bufferbloat). Earlier in the day, during the Xet attempts,
-  even `huggingface.co` itself timed out for minutes.
-- **Why Xet suffers most:** it rebuilds each multi-GB file from many chunks fetched over many
-  parallel, short-lived connections. On a saturated, lossy line some new connection eventually
-  times out, a single failed chunk fails the whole file, and the next attempt starts that file
-  over. Plain HTTPS keeps one long-lived connection per file and resumes `.incomplete` files at
-  the byte offset, so every attempt makes progress.
-- This matches the drops noted in `vllm-nemotron-3.5/COMPAT.md` ("on Wi-Fi and on cable").
-- Possible fixes on the network side (not tested): shape the download below line rate in the
-  FritzBox (Internet → Filter → Prioritization) to keep queues short, or ask the ISP.
-- `make models` therefore defaults to `HF_HUB_DISABLE_XET=1`; `make models HF_HUB_DISABLE_XET=0`
-  restores Xet.
 
 ## Next steps
 
