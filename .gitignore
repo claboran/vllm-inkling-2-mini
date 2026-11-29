@@ -1,0 +1,10 @@
+# model weights + runtime caches
+cache/
+
+# local env / secrets
+.env
+
+*.log
+logs/
+__pycache__/
+.idea/

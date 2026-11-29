@@ -1,0 +1,66 @@
+# vLLM + Thinking Machines Inkling 2 Mini (mixed NVFP4/MXFP8) on DGX Spark / GB10.
+#   cp .env.example .env && make pull && make models && make up
+# Settings come from .env; the serve command line is built by scripts/serve.sh.
+# The API is published on all interfaces (BIND=0.0.0.0) by default: set API_KEY.
+
+services:
+  vllm:
+    # tag "inkling-2-mini", pinned by digest (= vLLM 0.1.dev25855+g7cb5dae22, CUDA 13.0)
+    image: ${VLLM_IMAGE:-vllm/vllm-openai:inkling-2-mini@sha256:c2dc759f5984f69c1e2418c6af7c26eb756f5ed2a8934c768ae1253645d1449e}
+    container_name: vllm-inkling
+    gpus: all
+    ipc: host
+    restart: unless-stopped
+    user: "${RUN_UID:-1000}:${RUN_GID:-1000}"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "${BIND:-0.0.0.0}:${PORT:-8001}:8000"
+    # metrics: Prometheus from compose.monitoring.yaml scrapes vllm-inkling:8000/metrics there
+    networks: [default, metrics]
+    volumes:
+      - ${CACHE_DIR:-./cache}:/cache
+      - ./scripts/serve.sh:/serve.sh:ro
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    entrypoint: ["/bin/bash", "/serve.sh"]
+    environment:
+      # all caches on the mounted volume (container runs as non-root)
+      HOME: /cache/home
+      HF_HOME: /cache/huggingface
+      VLLM_CACHE_ROOT: /cache/vllm
+      TRITON_CACHE_DIR: /cache/triton
+      XDG_CACHE_HOME: /cache/xdg
+      # weights are downloaded beforehand by `make models`; never touch the Hub at serve time
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      VLLM_API_KEY: ${API_KEY:-}
+      MODEL: ${MODEL:-thinkingmachines/Inkling-2-Mini}
+      MODEL_REVISION: ${MODEL_REVISION:-ed40e7da625f594fc9c4990f5f66be24873c22d7}
+      SERVED_MODEL_NAME: ${SERVED_MODEL_NAME:-inkling-2-mini}
+      MAX_MODEL_LEN: ${MAX_MODEL_LEN:-262144}
+      MAX_NUM_SEQS: ${MAX_NUM_SEQS:-5}
+      GPU_MEMORY_UTILIZATION: ${GPU_MEMORY_UTILIZATION:-0.70}
+      MAX_NUM_BATCHED_TOKENS: ${MAX_NUM_BATCHED_TOKENS:-8192}
+      KV_CACHE_DTYPE: ${KV_CACHE_DTYPE:-auto}
+      PREFIX_CACHING: ${PREFIX_CACHING:-false}
+      MAX_IMAGES: ${MAX_IMAGES:-1}
+      SPEC_METHOD: ${SPEC_METHOD:-dspark}
+      SPEC_TOKENS: ${SPEC_TOKENS:-7}
+      DRAFT_SAMPLE_METHOD: ${DRAFT_SAMPLE_METHOD:-probabilistic}
+      EXTRA_ARGS: ${EXTRA_ARGS:-}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      # model load + torch.compile + CUDA graph capture take several minutes on first start
+      start_period: 20m
+
+networks:
+  # Shared with compose.monitoring.yaml (and the other LLM stacks). Created once by
+  # `make network` (or: docker network create llm-metrics); no stack owns or removes it.
+  metrics:
+    name: llm-metrics
+    external: true
