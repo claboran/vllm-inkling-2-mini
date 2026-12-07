@@ -349,6 +349,22 @@ Reports median tokens/s per request, aggregate tokens/s and the draft acceptance
 `/metrics`). Two warm-up requests are excluded. For clean numbers, nothing else should be running
 on the GPU.
 
+### Co-producer cases with giraffe
+
+[giraffe](https://github.com/0dust/giraffe) is a test suite for LLM endpoints. Here it runs our own 12 cases
+(clip parameters as JSON, checked against the Scribbletune rules) instead of its built-in workloads. The cases are
+built in `../qwen4-35B` (see its README).
+
+```bash
+python3 -m venv .venv-giraffe
+.venv-giraffe/bin/pip install giraffe-llm==0.1.0a3
+set -a; . ./.env; set +a      # API_KEY
+.venv-giraffe/bin/giraffe run --config giraffe-coproducer.yaml \
+  --request-pack ../qwen4-35B/giraffe-coproducer-pack.json --output runs-new   # must be a new directory
+```
+
+Result: 161 of 186 answers correct (87 %), Qwen4-35B 74 %; after fixing the Scribbletune docs 150 of 159 (94 %). Details in [COMPAT.md](COMPAT.md).
+
 ## Security
 
 - The API is published on **all interfaces** (`BIND=0.0.0.0`) so other machines in your network
@@ -398,6 +414,7 @@ on the GPU.
 │   ├── smoke_test.py        # functional checks (stdlib only)
 │   ├── bench.py             # throughput benchmark (stdlib only)
 │   └── monitoring-check.sh  # checks the monitoring stack
+├── giraffe-coproducer.yaml  # giraffe config for the co-producer cases
 ├── COMPAT.md                # tested combinations and measured results
 └── cache/                   # (git-ignored) weights + compile caches
 ```

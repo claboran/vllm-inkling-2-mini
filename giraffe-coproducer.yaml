@@ -1,0 +1,34 @@
+# giraffe (github.com/0dust/giraffe) with the co-producer cases (clip parameters as JSON).
+# The cases are shared with ../qwen4-35B; build them there:
+#   ../qwen4-35B/.venv-giraffe/bin/python ../qwen4-35B/scripts/build_giraffe_pack.py
+# Run: set -a; . ./.env; set +a; .venv-giraffe/bin/giraffe run --config giraffe-coproducer.yaml \
+#        --request-pack ../qwen4-35B/giraffe-coproducer-pack.json --output runs-coproducer
+config_version: 2
+targets:
+- name: vllm-inkling
+  url: http://127.0.0.1:8001/v1
+  model: inkling-2-mini
+  api_key_env: API_KEY
+  metrics_url: http://127.0.0.1:8001/metrics
+  metrics_profile: vllm-v1
+checks: [correctness, load]
+default_concurrency: 5
+max_output_tokens: 4096
+context_limit: 32768
+metrics: true
+load_test:
+  workloads:
+    combinations: {enabled: true, selected: [long_short]}   # the prompts are ~4k tokens
+  patterns:
+    concurrent: {enabled: true, levels: [1, 5]}
+    constant: {enabled: false}
+  schedule: {duration_seconds: 360}
+  pass_criteria:
+    max_first_answer_ms: null   # thinking comes first
+    max_completion_ms: 60000
+request_options:
+  stream_options: {include_usage: true, continuous_usage_stats: true}
+  # as the co-producer runs Inkling
+  chat_template_kwargs: {reasoning_effort: medium}
+  temperature: 0.7
+  top_k: 20

@@ -56,6 +56,52 @@ Recipe reference (2026-11-21, 256/400-token waves, temp 0.7, top_k 20, effort hi
 single, 107.8–111 aggregate @ 5, draft acceptance ~20%. Aggregate matches; single-stream is
 higher here (different prompts and output lengths, so not strictly comparable).
 
+## giraffe with the co-producer cases (`giraffe-coproducer.yaml`, 2026-12-07)
+
+[giraffe](https://github.com/0dust/giraffe) 0.1.0a3 with 12 of our own cases (shared with `../qwen4-35B`): conversation
+in, Scribbletune clip parameters as JSON out, checked with a JSON Schema per case. Plain chat, no constrained
+decoding, no tool calls. 14 min, no request errors.
+
+| | Inkling 2 Mini, `medium`, temp 0.7 | Qwen4 FP8, `low`, temp 1.0 |
+|---|---:|---:|
+| all cases | **161 / 186 (87 %)** | 141 / 191 (74 %) |
+| without the triad arp | **157 / 164 (96 %)** | 137 / 164 (84 %) |
+| descending triad arp | 4 / 22 | 4 / 27 |
+| patterns not filling whole bars, without the triad arp | 5 | 20 |
+| extra text around the JSON | 0 | 5 |
+| median answer time, 1 / 5 concurrent | 6.6 s / 11.9 s | 5.9 s / 12.5 s |
+| slowest answer | 88 s | 41 s |
+| median generated tokens (with reasoning) | 370 | 231 |
+
+- Both models fail the triad arp the same way (`xxxxxx` at `8n`, 3/4 of a bar). The docs ask for one hit per note and
+  for whole bars, but have no example that pads the pattern with rests, so this is probably a gap in the docs.
+- Inkling's other misses: 4 of 16 change requests (9 or 15 steps), one 17-step pattern, and 2 breathing subs with only
+  2 hits. The 3-hit minimum there is our own choice; the docs list `x---x---` as a sparse sub.
+- Each model ran with its co-producer settings, so this compares setups, not models at equal effort. The case mix is
+  random and differs slightly. Both were scored with the same corrected checks; total load time was the same.
+
+### Rerun on Inkling after fixing the docs (2026-12-07)
+
+Changed: a "fill whole bars" rule and a padded triad arp example in the Scribbletune overview doc, and the craft
+rules (count the steps, fill the bar with rests). Cases and checks unchanged. Report: `runs-coproducer-docsfix/` in the Inkling project.
+
+| Inkling 2 Mini, `medium` | Before | After |
+|---|---:|---:|
+| all cases | 161 / 186 (87 %) | **150 / 159 (94 %)** |
+| descending triad arp | 4 / 22 | **20 / 20** |
+| without the triad arp | 157 / 164 (96 %) | 130 / 139 (94 %) |
+| patterns not filling whole bars, without the triad arp | 5 | 5 |
+| median answer time, 1 / 5 concurrent | 6.6 s / 11.9 s | 6.9 s / 14.0 s |
+| median generated tokens | 370 | 427 |
+
+- The docs fix the triad arp, not the occasional miscount. Two of the 9 misses are a test artefact: Inkling wanted to
+  call `get-progression`, which a plain chat case does not offer.
+- **Pattern check in the co-producer:** `update_clip_params` now rejects patterns that do not fill whole bars. Live test
+  with the real agent: 20 of 20 normal sessions delivered an on-grid clip. In 2 of the 16 sessions whose history was
+  searched, the agent had miscounted (60 or 68 steps for 64) and fixed it in the same turn. A 17-step rhythm
+  requested by the user was not stored; the agent offered 16 or 32 steps.
+- Qwen4 was not rerun with the new docs.
+
 ## Findings / gotchas
 
 - **Reasoning is on by default.** The chat template uses effort 0.9 ("high") when

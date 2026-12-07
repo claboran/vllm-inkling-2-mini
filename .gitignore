@@ -8,3 +8,7 @@ cache/
 logs/
 __pycache__/
 .idea/
+
+# giraffe test client
+.venv-giraffe/
+runs*/
