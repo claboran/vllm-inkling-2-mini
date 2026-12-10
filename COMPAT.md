@@ -58,7 +58,7 @@ higher here (different prompts and output lengths, so not strictly comparable).
 
 ## giraffe with the co-producer cases (`giraffe-coproducer.yaml`, 2026-12-07)
 
-[giraffe](https://github.com/0dust/giraffe) 0.1.0a3 with 12 of our own cases (shared with `../qwen4-35B`): conversation
+[giraffe](https://github.com/0dust/giraffe) 0.1.0a3 with 12 of our own cases (built in this project from `giraffe/`; the same cases run in the Qwen4 project): conversation
 in, Scribbletune clip parameters as JSON out, checked with a JSON Schema per case. Plain chat, no constrained
 decoding, no tool calls. 14 min, no request errors.
 

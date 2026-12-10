@@ -1,8 +1,7 @@
 # giraffe (github.com/0dust/giraffe) with the co-producer cases (clip parameters as JSON).
-# The cases are shared with ../qwen4-35B; build them there:
-#   ../qwen4-35B/.venv-giraffe/bin/python ../qwen4-35B/scripts/build_giraffe_pack.py
+# Build the cases: .venv-giraffe/bin/python scripts/build_giraffe_pack.py
 # Run: set -a; . ./.env; set +a; .venv-giraffe/bin/giraffe run --config giraffe-coproducer.yaml \
-#        --request-pack ../qwen4-35B/giraffe-coproducer-pack.json --output runs-coproducer
+#        --request-pack giraffe-coproducer-pack.json --output runs-coproducer
 config_version: 2
 targets:
 - name: vllm-inkling
